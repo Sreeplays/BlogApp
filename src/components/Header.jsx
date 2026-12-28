@@ -65,7 +65,7 @@ const Header = () => {
           </Link>
 
           <div className="hidden md:flex items-center gap-6 font-medium text-dark-hard">
-            <Link to="/blog/allPosts" className="hover:text-primary transition-colors">
+            <Link to="/blog" className="hover:text-primary transition-colors">
               Blog
             </Link>
             <DropdownMenu
@@ -152,7 +152,7 @@ const Header = () => {
             className="md:hidden w-full bg-slate-50 border-t border-gray-200 shadow-md px-4 py-4 flex flex-col gap-3"
           >
             <Link
-              to="/blog/allPosts"
+              to="/blog"
               onClick={() => setNav(false)}
               className="py-2 border-b border-gray-200 font-medium text-dark-hard"
             >

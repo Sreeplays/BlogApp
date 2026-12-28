@@ -1,5 +1,6 @@
 import React from "react";
 import Header from "./Header";
+import Footer from "./Footer";
 import CTA from "../pages/Home/Container/CTA";
 
 const MainLayout = ({ children }) => {
@@ -8,6 +9,7 @@ const MainLayout = ({ children }) => {
       <Header />
       <main className="flex-1">{children}</main>
       <CTA />
+      <Footer />
     </div>
   );
 };

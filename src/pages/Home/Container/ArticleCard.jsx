@@ -1,4 +1,5 @@
 import React from "react";
+import { Link } from "react-router-dom";
 import Articles from "../../../components/Articles";
 import { BiArrowFromLeft } from "react-icons/bi";
 import { useQuery } from "@tanstack/react-query";
@@ -41,13 +42,13 @@ const ArticleCard = () => {
           ))
         )}
       </div>
-      <button type="button" className="mx-auto">
-        <span className="flex justify-center items-center text-primary border-primary py-2 px-4 border-2 text-center rounded-md">
-          More Articles{" "}
-          <BiArrowFromLeft className="w-4 h-4 text-primary flex mx-2 mt-0.5" />
-        </span>
-      </button>
-      <div className="mt-2 gap-x-4 flex items-start" />
+      <Link
+        to="/blog"
+        className="mx-auto flex justify-center items-center text-primary border-primary py-2 px-5 border-2 text-center rounded-md hover:bg-primary hover:text-white transition-colors group"
+      >
+        More Articles{" "}
+        <BiArrowFromLeft className="w-4 h-4 text-primary group-hover:text-white flex mx-2 mt-0.5 transition-colors" />
+      </Link>
     </div>
   );
 };

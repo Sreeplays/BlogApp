@@ -9,7 +9,7 @@ const ProfilePictureConst = ({ avatar }) => {
       <div className="relative w-20 h-20 rounded-full outline outline-offset-2 outline-1 outline-primary overflow-hidden">
         {avatar ? (
           <img
-            src={stables.PROFILE_PIC_DEFAULT_URL + avatar}
+            src={stables.getProfilePicUrl(avatar)}
             alt="Profile"
             className="w-full h-full object-cover"
           />

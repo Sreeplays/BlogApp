@@ -12,39 +12,10 @@ import SuggestedPosts from "./SuggestedPosts/suggestedPosts.jsx";
 import CommentsContainer from "../../components/Comments-Comp/commentsContainer.jsx";
 import SocialButtons from "../../components/SocialButtons.jsx";
 import { useQuery } from "@tanstack/react-query";
-import { getSinglePosts } from "../../services/index/posts.js";
+import { getAllPosts, getSinglePosts } from "../../services/index/posts.js";
 import stables from "../../constants/stables.js";
 import ErrorHandler from "../../components/ErrorHandler.jsx";
 import { useSelector } from "react-redux";
-
-const postsData = [
-  {
-    _id: "sample-1",
-    title: "Future Of Work",
-    image: images.postImage,
-    createdAt: "2024-06-25",
-  },
-  {
-    _id: "sample-2",
-    title: "Future Of Work",
-    image: images.postImage2,
-    createdAt: "2024-06-25",
-  },
-  {
-    _id: "sample-3",
-    title: "Future Of Work",
-    image: images.postImage,
-    createdAt: "2024-06-25",
-  },
-  {
-    _id: "sample-4",
-    title: "Future Of Work",
-    image: images.postImage2,
-    createdAt: "2024-06-25",
-  },
-];
-
-const tagsData = ["Technical", "Development", "Ai Technologies", "Ai Growth"];
 
 const ArticleDetailPage = () => {
   const navigate = useNavigate();
@@ -56,6 +27,31 @@ const ArticleDetailPage = () => {
     queryKey: ["blog", slug],
     enabled: Boolean(slug),
   });
+
+  const { data: latestPostsData = [] } = useQuery({
+    queryFn: () => getAllPosts({ limit: 5 }),
+    queryKey: ["posts", { limit: 5 }],
+  });
+
+  const suggestedPosts = useMemo(() => {
+    const list = Array.isArray(latestPostsData) ? latestPostsData : [];
+    return list.filter((item) => item.slug !== slug).slice(0, 4);
+  }, [latestPostsData, slug]);
+
+  const tags = useMemo(() => {
+    const tagSet = new Set();
+    if (Array.isArray(data?.tags)) {
+      data.tags.forEach((t) => t && tagSet.add(t));
+    }
+    if (Array.isArray(latestPostsData)) {
+      latestPostsData.forEach((post) => {
+        if (Array.isArray(post.tags)) {
+          post.tags.forEach((t) => t && tagSet.add(t));
+        }
+      });
+    }
+    return Array.from(tagSet).slice(0, 10);
+  }, [data, latestPostsData]);
 
   const body = useMemo(() => {
     if (!data?.body?.type || !data?.body?.content) return null;
@@ -70,7 +66,7 @@ const ArticleDetailPage = () => {
 
   const shareUrl =
     typeof window !== "undefined" ? encodeURI(window.location.href) : "";
-  const shareTitle = encodeURIComponent(data?.title || "Blog Post");
+  const shareTitle = encodeURIComponent(data?.title || "Sreeplays Article");
 
   return (
     <>
@@ -86,8 +82,8 @@ const ArticleDetailPage = () => {
         </MainLayout>
       ) : (
         <MainLayout>
-          <section className="container mx-auto max-w-5xl flex flex-col px-5 py-5 items-center lg:flex-row lg:items-start lg:gap-x-3">
-            <article className="flex-1 w-full">
+          <section className="container mx-auto max-w-5xl flex flex-col px-5 py-8 items-center lg:flex-row lg:items-start lg:gap-x-6">
+            <article className="flex-1 w-full min-w-0">
               <button
                 type="button"
                 onClick={() => navigate(-1)}
@@ -97,10 +93,10 @@ const ArticleDetailPage = () => {
                 <BiSolidArrowFromRight className="w-6 h-6 text-opacity-80 text-gray-800" />
               </button>
               <img
-                className="rounded-2xl w-full lg:w-1/2 border border-transparent shadow-[-10px_-10px_30px_4px_rgba(0,0,0,0.1),_10px_10px_30px_4px_rgba(45,78,255,0.15)]"
+                className="rounded-2xl w-full lg:max-w-lg border border-transparent shadow-[-10px_-10px_30px_4px_rgba(0,0,0,0.1),_10px_10px_30px_4px_rgba(45,78,255,0.15)]"
                 src={
                   data?.photo
-                    ? stables.POST_PIC_DEFAULT_URL + data.photo
+                    ? stables.getPostPicUrl(data.photo)
                     : images.sampleImage
                 }
                 alt={data?.title || "Article image"}
@@ -110,7 +106,7 @@ const ArticleDetailPage = () => {
                   <Link
                     key={category._id || category.name || index}
                     to={`/blog?category=${encodeURIComponent(category.name)}`}
-                    className="text-primary font-roboto text-sm inline-block"
+                    className="text-primary font-roboto text-sm inline-block hover:underline"
                   >
                     {category.name}
                   </Link>
@@ -122,18 +118,20 @@ const ArticleDetailPage = () => {
               <div className="mt-4 text-dark-soft mb-10 prose prose-sm md:prose-base max-w-none leading-7">
                 {body}
               </div>
-              <CommentsContainer loggedUserId={userState?.userInfo?._id} />
+              <CommentsContainer
+                slug={slug}
+                loggedUserId={userState?.userInfo?._id}
+                isAdmin={Boolean(userState?.userInfo?.admin)}
+              />
             </article>
-            <div>
+            <aside className="w-full lg:w-[300px] shrink-0 mt-8 lg:mt-0">
               <SuggestedPosts
                 header="Latest Articles"
-                posts={postsData}
-                tags={tagsData}
+                posts={suggestedPosts}
+                tags={tags}
               />
-              <div>
-                <SocialButtons url={shareUrl} title={shareTitle} />
-              </div>
-            </div>
+              <SocialButtons url={shareUrl} title={shareTitle} />
+            </aside>
           </section>
         </MainLayout>
       )}

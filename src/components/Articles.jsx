@@ -11,33 +11,31 @@ const Articles = ({ post, className = "" }) => {
 
   return (
     <div className={className}>
-      <div className="rounded-xl overflow-hidden shadow-[0px_4px_16px_rgba(17,17,26,0.1),_0px_8px_24px_rgba(17,17,26,0.1),_0px_16px_56px_rgba(17,17,26,0.1)]">
+      <div className="rounded-xl overflow-hidden h-full flex flex-col shadow-[0px_4px_16px_rgba(17,17,26,0.1),_0px_8px_24px_rgba(17,17,26,0.1),_0px_16px_56px_rgba(17,17,26,0.1)]">
         <Link to={`/blog/${post.slug}`}>
           <img
             src={
-              post.photo
-                ? stables.POST_PIC_DEFAULT_URL + post.photo
-                : images.sampleImage
+              post.photo ? stables.getPostPicUrl(post.photo) : images.sampleImage
             }
             alt={post.title || "Article cover"}
-            className="w-full object-cover object-center h-auto"
+            className="w-full object-cover object-center aspect-video"
           />
         </Link>
-        <div className="p-6">
-          <Link to={`/blog/${post.slug}`}>
-            <h3 className="text-dark-soft font-bold text-3xl px-4">
+        <div className="p-6 flex flex-col flex-1">
+          <Link to={`/blog/${post.slug}`} className="flex-1">
+            <h3 className="text-dark-soft font-bold text-2xl lg:text-3xl px-2">
               {post.title}
             </h3>
-            <p className="text-dark-soft font-normal pt-3 px-4 text-md">
+            <p className="text-dark-soft font-normal pt-3 px-2 text-md">
               {post.caption}
             </p>
           </Link>
-          <div className="flex justify-between flex-nowrap items-center mt-6">
+          <div className="flex justify-between flex-nowrap items-center mt-6 px-2">
             <div className="flex items-center gap-x-2">
               <img
                 src={
                   author.avatar
-                    ? stables.PROFILE_PIC_DEFAULT_URL + author.avatar
+                    ? stables.getProfilePicUrl(author.avatar)
                     : images.sampleUserImage
                 }
                 alt={author.name || "Author"}

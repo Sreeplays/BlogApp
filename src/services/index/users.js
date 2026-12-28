@@ -25,13 +25,11 @@ export const login = async ({ email, password }) => {
   }
 };
 
-export const getUserProfile = async ({ token }) => {
+export const getUserProfile = async ({ token } = {}) => {
   try {
-    const config = {
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
-    };
+    const config = token
+      ? { headers: { Authorization: `Bearer ${token}` } }
+      : undefined;
     const { data } = await api.get("/api/users/profile", config);
     return data;
   } catch (error) {
@@ -41,11 +39,9 @@ export const getUserProfile = async ({ token }) => {
 
 export const updateUserProfile = async ({ token, userData }) => {
   try {
-    const config = {
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
-    };
+    const config = token
+      ? { headers: { Authorization: `Bearer ${token}` } }
+      : undefined;
     const { data } = await api.put("/api/users/profile/update", userData, config);
     return data;
   } catch (error) {
@@ -58,10 +54,14 @@ export const updateUserProfilePicture = async ({ token, formData }) => {
     const config = {
       headers: {
         "Content-Type": "multipart/form-data",
-        Authorization: `Bearer ${token}`,
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
     };
-    const { data } = await api.put("/api/users/profile/update/picture", formData, config);
+    const { data } = await api.put(
+      "/api/users/profile/update/picture",
+      formData,
+      config
+    );
     return data;
   } catch (error) {
     throw new Error(getApiErrorMessage(error));

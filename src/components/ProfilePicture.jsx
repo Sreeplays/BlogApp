@@ -107,7 +107,7 @@ const ProfilePicture = ({ avatar }) => {
           >
             {avatar ? (
               <img
-                src={stables.PROFILE_PIC_DEFAULT_URL + avatar}
+                src={stables.getProfilePicUrl(avatar)}
                 alt="Profile"
                 className="w-full h-full object-cover"
               />
