@@ -1,24 +1,20 @@
-import axios from "axios";
+import api, { getApiErrorMessage } from "../api";
 
 export const getAllPosts = async (limit) => {
   try {
-    const { data } = await axios.get(`/api/posts?limit=${limit}`);
+    const query = limit ? `?limit=${encodeURIComponent(limit)}` : "";
+    const { data } = await api.get(`/api/posts${query}`);
     return data;
   } catch (error) {
-    if (error.response && error.response.data.message) {
-      throw new Error(error.response.data.message);
-    }
-    throw new Error(error.message);
+    throw new Error(getApiErrorMessage(error));
   }
 };
+
 export const getSinglePosts = async ({ slug }) => {
   try {
-    const { data } = await axios.get(`/api/posts/${slug}`);
+    const { data } = await api.get(`/api/posts/${encodeURIComponent(slug)}`);
     return data;
   } catch (error) {
-    if (error.response && error.response.data.message) {
-        throw new Error(error.response.data.message);
-    }
-    throw new Error(error.message);
+    throw new Error(getApiErrorMessage(error));
   }
 };

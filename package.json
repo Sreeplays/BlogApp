@@ -1,73 +1,44 @@
 {
-  "name": "my-app",
-  "version": "0.1.0",
+  "name": "blog-app",
+  "version": "0.2.0",
   "private": true,
-  "proxy": "http://localhost:5000",
+  "type": "module",
+  "description": "BlogApp frontend powered by React, Vite, Tailwind CSS, Redux Toolkit, and TanStack Query.",
+  "scripts": {
+    "dev": "vite",
+    "start": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
   "dependencies": {
     "@reduxjs/toolkit": "^2.6.1",
     "@tanstack/react-query": "^5.75.2",
-    "@testing-library/jest-dom": "^5.17.0",
-    "@testing-library/react": "^13.4.0",
-    "@testing-library/user-event": "^13.5.0",
     "@tiptap/html": "^2.11.9",
     "@tiptap/pm": "^2.11.9",
     "@tiptap/react": "^2.11.9",
     "@tiptap/starter-kit": "^2.11.9",
     "axios": "^1.8.4",
-    "firebase": "^10.8.0",
+    "dompurify": "^3.2.4",
     "framer-motion": "^11.2.4",
     "hamburger-react": "^2.5.1",
     "html-react-parser": "^5.2.3",
     "react": "^18.2.0",
-    "react-bootstrap": "^2.10.0",
     "react-dom": "^18.2.0",
     "react-easy-crop": "^5.4.1",
-    "react-google-button": "^0.7.2",
-    "react-helmet": "^6.1.0",
     "react-hook-form": "^7.55.0",
     "react-hot-toast": "^2.5.2",
     "react-icons": "^5.1.0",
     "react-redux": "^9.2.0",
-    "react-router-dom": "^6.22.0",
-    "react-scripts": "^5.0.1",
-    "react-scroll": "^1.9.0",
-    "react-typed": "^2.0.12",
-    "reactstrap": "^9.2.2",
-    "tailwindcss": "^3.4.0",
-    "web-vitals": "^2.1.4",
-    "yarn": "^1.22.21"
+    "react-router-dom": "^6.22.0"
   },
-  "scripts": {
-    "start": "react-scripts start",
-    "build": "react-scripts build",
-    "test": "react-scripts test",
-    "eject": "react-scripts eject"
-  },
-  "eslintConfig": {
-    "extends": [
-      "react-app",
-      "react-app/jest"
-    ]
-  },
-  "browserslist": {
-    "production": [
-      ">0.2%",
-      "not dead",
-      "not op_mini all"
-    ],
-    "development": [
-      "last 1 chrome version",
-      "last 1 firefox version",
-      "last 1 safari version"
-    ]
-  },
-  "description": "This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).",
-  "main": "tailwind.config.js",
   "devDependencies": {
     "@tailwindcss/typography": "^0.5.16",
-    "daisyui": "^5.0.27"
+    "@vitejs/plugin-react": "^4.3.4",
+    "autoprefixer": "^10.4.20",
+    "postcss": "^8.4.49",
+    "tailwindcss": "^3.4.17",
+    "vite": "^6.0.7"
   },
-  "keywords": [],
-  "author": "",
+  "author": "Sreeplays",
   "license": "ISC"
 }

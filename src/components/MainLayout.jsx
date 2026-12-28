@@ -1,19 +1,15 @@
-import React from 'react'
-import Header from './Header'
-import Footer from './Footer'
-import CTA from '../pages/Home/Container/CTA'
+import React from "react";
+import Header from "./Header";
+import CTA from "../pages/Home/Container/CTA";
 
-const MainLayout = ({children}) => {
-
+const MainLayout = ({ children }) => {
   return (
-    <div>
-        <Header/>
-
-        
-        {children}
-        <CTA/>
+    <div className="min-h-screen flex flex-col">
+      <Header />
+      <main className="flex-1">{children}</main>
+      <CTA />
     </div>
-  )
-}
+  );
+};
 
-export default MainLayout
+export default MainLayout;

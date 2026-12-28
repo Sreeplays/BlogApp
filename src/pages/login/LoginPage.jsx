@@ -7,28 +7,28 @@ import { login } from "../../services/index/users";
 import toast from "react-hot-toast";
 import { userActions } from "../../store/reducer/userReducers";
 import { useDispatch, useSelector } from "react-redux";
+
 const LoginPage = () => {
   const navigate = useNavigate();
   const dispatch = useDispatch();
   const userState = useSelector((state) => state.user);
-  const { mutate, isLoading } = useMutation({
-    mutationFn: ({ email, password }) => {
-      return login({ email, password });
-    },
+
+  const { mutate, isPending } = useMutation({
+    mutationFn: ({ email, password }) => login({ email, password }),
     onSuccess: (data) => {
       dispatch(userActions.setUserInfo(data));
       localStorage.setItem("account", JSON.stringify(data));
+      toast.success("You're logged in :)");
+      navigate("/");
     },
     onError: (error) => {
       toast.error(error.message);
-      console.log(error);
     },
   });
 
   useEffect(() => {
     if (userState.userInfo) {
-      navigate("/");
-      toast.success("You're logged in :)");
+      navigate("/", { replace: true });
     }
   }, [navigate, userState.userInfo]);
 
@@ -43,10 +43,12 @@ const LoginPage = () => {
     },
     mode: "onChange",
   });
+
   const submitHandler = (data) => {
     const { email, password } = data;
     mutate({ email, password });
   };
+
   return (
     <MainLayout>
       <section className="container mx-auto px-5 py-10">
@@ -58,12 +60,12 @@ const LoginPage = () => {
             <div className="flex flex-col mb-6 w-full">
               <label
                 htmlFor="email"
-                className="block text-semibold text-[#323233] mt-2"
+                className="block font-semibold text-[#323233] mt-2"
               >
                 Email
               </label>
               <input
-                type="text"
+                type="email"
                 id="email"
                 placeholder="Enter your email"
                 {...register("email", {
@@ -81,14 +83,14 @@ const LoginPage = () => {
                   errors.email ? "border-red-500" : "border-[#2c2c2c]"
                 } shadow-[0_2.8px_2.2px_rgba(0,_0,_0,_0.034),_0_6.7px_5.3px_rgba(0,_0,_0,_0.048),_0_12.5px_10px_rgba(0,_0,_0,_0.06),_0_22.3px_17.9px_rgba(0,_0,_0,_0.072),_0_41.8px_33.4px_rgba(0,_0,_0,_0.086),_0_100px_80px_rgba(0,_0,_0,_0.12)]`}
               />
+              {errors.email?.message && (
+                <p className="text-red-500 text-xs mt-1">{errors.email.message}</p>
+              )}
             </div>
-            {errors.email?.message && (
-              <p className="text-red-500 text-xs">{errors.email?.message}</p>
-            )}
-            <div className="flex flex-col mb-6 w-full">
+            <div className="flex flex-col mb-4 w-full">
               <label
                 htmlFor="password"
-                className="block text-semibold text-[#323233] mt-2"
+                className="block font-semibold text-[#323233] mt-2"
               >
                 Password
               </label>
@@ -97,10 +99,6 @@ const LoginPage = () => {
                 id="password"
                 placeholder="Enter your password"
                 {...register("password", {
-                  minLength: {
-                    value: 3,
-                    message: "Password should have more than 3 characters",
-                  },
                   required: {
                     value: true,
                     message: "Please fill out this field!",
@@ -110,33 +108,32 @@ const LoginPage = () => {
                   errors.password ? "border-red-500" : "border-[#2c2c2c]"
                 } shadow-[0_2.8px_2.2px_rgba(0,_0,_0,_0.034),_0_6.7px_5.3px_rgba(0,_0,_0,_0.048),_0_12.5px_10px_rgba(0,_0,_0,_0.06),_0_22.3px_17.9px_rgba(0,_0,_0,_0.072),_0_41.8px_33.4px_rgba(0,_0,_0,_0.086),_0_100px_80px_rgba(0,_0,_0,_0.12)]`}
               />
+              {errors.password?.message && (
+                <p className="text-red-500 text-xs mt-1">{errors.password.message}</p>
+              )}
             </div>
-            {errors.password?.message && (
-              <p className="text-red-500 text-xs">{errors.password?.message}</p>
-            )}
-          </form>
-          <Link
-            to="/forgot-password"
-            className="text-[#6479BD] text-xs font-sams font-bold mt-3 underline"
-          >
-            Forgot password?
-          </Link>
-          <div className="group relative w-full mt-6">
-            <div className="pointer-events-none absolute -inset-0.5 rounded-xl bg-gradient-to-r from-cyan-400 via-blue-500 to-violet-500 blur-sm opacity-75 group-hover:opacity-100 transition duration-700 animate-tilt" />
-            <button
-              type="submit"
-              disabled={!isValid && !isLoading}
-              className="relative w-full px-8 py-4 text-white bg-[#0D2436] rounded-xl font-bold text-base disabled:opacity-60 disabled:cursor-not-allowed z-10"
-              onClick={handleSubmit(submitHandler)}
+            <Link
+              to="/forgot-password"
+              className="text-[#6479BD] text-xs font-sans font-bold mt-3 inline-block hover:underline"
             >
-              Login
-            </button>
-          </div>
-          <p className="text-dark-light text-[13px] font-roboto font-light mt-4 ">
-            Don't have an account?
+              Forgot password?
+            </Link>
+            <div className="group relative w-full mt-6">
+              <div className="pointer-events-none absolute -inset-0.5 rounded-xl bg-gradient-to-r from-cyan-400 via-blue-500 to-violet-500 blur-sm opacity-75 group-hover:opacity-100 transition duration-700" />
+              <button
+                type="submit"
+                disabled={!isValid || isPending}
+                className="relative w-full px-8 py-4 text-white bg-[#0D2436] rounded-xl font-bold text-base disabled:opacity-60 disabled:cursor-not-allowed z-10"
+              >
+                {isPending ? "Logging in..." : "Login"}
+              </button>
+            </div>
+          </form>
+          <p className="text-dark-light text-[13px] font-roboto font-light mt-4">
+            Don't have an account?{" "}
             <Link
               to="/register"
-              className="text-[#6479BD] text-xs font-sams font-bold mt-3 hover:underline"
+              className="text-[#6479BD] text-xs font-sans font-bold mt-3 hover:underline"
             >
               Register
             </Link>
