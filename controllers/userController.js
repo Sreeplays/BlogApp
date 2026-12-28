@@ -2,173 +2,208 @@ import { uploadPicture } from "../middleware/uploadPicMiddleware.js";
 import user from "../models/user.js";
 import { fileRemover } from "../utils/fileRemover.js";
 
+const EMAIL_REGEX =
+  /^(([^<>()[\]\\.,;:\s@"]+(\.[^<>()[\]\\.,;:\s@"]+)*)|(".+"))@((\[[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}])|(([a-zA-Z\-0-9]+\.)+[a-zA-Z]{2,}))$/;
+
+const formatUserResponse = async (userDoc, includeToken = true) => {
+  const payload = {
+    _id: userDoc._id,
+    avatar: userDoc.avatar,
+    name: userDoc.name,
+    email: userDoc.email,
+    verified: userDoc.verified,
+    admin: userDoc.admin,
+  };
+  if (includeToken) {
+    payload.token = await userDoc.generateJWT();
+  }
+  return payload;
+};
+
 export const registerController = async (req, res, next) => {
   try {
-    const { name, email, password } = req.body;
-    // Check whether the user exists
-    let User = await user.findOne({ email });
-    if (User) {
-      throw new Error("User already exists");
-    }
-    // Creating a new user
-    User = new user({
-      name,
-      email,
-      password,
-    });
-    await User.save();
+    const name = typeof req.body.name === "string" ? req.body.name.trim() : "";
+    const email =
+      typeof req.body.email === "string"
+        ? req.body.email.trim().toLowerCase()
+        : "";
+    const password =
+      typeof req.body.password === "string" ? req.body.password : "";
 
-    return res.status(201).json({
-      _id: User._id,
-      avatar: User.avatar,
-      name: User.name,
-      email: User.email,
-      verified: User.verified,
-      admin: User.admin,
-      token: await User.generateJWT(),
-    });
+    if (!name || name.length < 3) {
+      const error = new Error("Name must be at least 3 characters");
+      error.statusCode = 400;
+      return next(error);
+    }
+
+    if (!email || !EMAIL_REGEX.test(email)) {
+      const error = new Error("Please provide a valid email address");
+      error.statusCode = 400;
+      return next(error);
+    }
+
+    if (!password || password.length < 8) {
+      const error = new Error("Password must be at least 8 characters");
+      error.statusCode = 400;
+      return next(error);
+    }
+
+    const existingUser = await user.findOne({ email });
+    if (existingUser) {
+      const error = new Error("User already exists");
+      error.statusCode = 409;
+      return next(error);
+    }
+
+    const newUser = new user({ name, email, password });
+    await newUser.save();
+
+    return res.status(201).json(await formatUserResponse(newUser, true));
   } catch (error) {
-    next(error);
+    return next(error);
   }
 };
 
 export const loginUser = async (req, res, next) => {
   try {
-    const { email, password } = req.body;
-    let User = await user.findOne({ email });
+    const email =
+      typeof req.body.email === "string"
+        ? req.body.email.trim().toLowerCase()
+        : "";
+    const password =
+      typeof req.body.password === "string" ? req.body.password : "";
 
-    if (!User) {
-      throw new Error("User not found");
+    if (!email || !password) {
+      const error = new Error("Email and password are required");
+      error.statusCode = 400;
+      return next(error);
     }
-    if (await User.comparePass(password)) {
-      return res.status(201).json({
-        _id: User._id,
-        avatar: User.avatar,
-        name: User.name,
-        email: User.email,
-        verified: User.verified,
-        admin: User.admin,
-        token: await User.generateJWT(),
-      });
-    } else {
-      throw new Error("Invalid credentials");
+
+    const existingUser = await user.findOne({ email });
+    if (!existingUser || !(await existingUser.comparePass(password))) {
+      const error = new Error("Invalid email or password");
+      error.statusCode = 401;
+      return next(error);
     }
+
+    return res.status(200).json(await formatUserResponse(existingUser, true));
   } catch (error) {
-    next(error);
+    return next(error);
   }
 };
 
 export const userProfile = async (req, res, next) => {
   try {
-    let User = await user.findById(req.user._id);
-
-    if (User) {
-      return res.status(201).json({
-        _id: User._id,
-        avatar: User.avatar,
-        name: User.name,
-        email: User.email,
-        verified: User.verified,
-        admin: User.admin,
-      });
-    } else {
-      let error = new Error("User not found!");
+    const foundUser = await user.findById(req.user._id);
+    if (!foundUser) {
+      const error = new Error("User not found!");
       error.statusCode = 404;
-      next(error);
+      return next(error);
     }
+
+    return res.status(200).json(await formatUserResponse(foundUser, false));
   } catch (error) {
-    next(error);
+    return next(error);
   }
 };
 
 export const updateProfile = async (req, res, next) => {
   try {
-    let User = await user.findById(req.user._id);
-
-    if (!User) {
-      let error = new Error("User not found!");
+    const foundUser = await user.findById(req.user._id);
+    if (!foundUser) {
+      const error = new Error("User not found!");
       error.statusCode = 404;
-      next(error);
+      return next(error);
     }
 
-    User.name  = req.body.name || User.name;
-    User.email = req.body.email || User.email;
-    if(req.body.password == User.password) {
-      throw new Error("Entered password matches with previous password!!")
+    if (typeof req.body.name === "string") {
+      const trimmedName = req.body.name.trim();
+      if (trimmedName.length < 3) {
+        const error = new Error("Name must be at least 3 characters");
+        error.statusCode = 400;
+        return next(error);
+      }
+      foundUser.name = trimmedName;
     }
-    if(req.body.password && req.body.password.length < 3) {
-        throw new Error("Password must be atleast 3 characters")
-    } else if(req.body.password) {
-        User.password = req.body.password;
+
+    if (typeof req.body.email === "string" && req.body.email.trim()) {
+      const normalizedEmail = req.body.email.trim().toLowerCase();
+      if (!EMAIL_REGEX.test(normalizedEmail)) {
+        const error = new Error("Please provide a valid email address");
+        error.statusCode = 400;
+        return next(error);
+      }
+      if (normalizedEmail !== foundUser.email) {
+        const taken = await user.findOne({ email: normalizedEmail });
+        if (taken) {
+          const error = new Error("Email is already in use");
+          error.statusCode = 409;
+          return next(error);
+        }
+        foundUser.email = normalizedEmail;
+      }
     }
-    
 
-    const updatedUser = await User.save()
+    if (req.body.password) {
+      if (
+        typeof req.body.password !== "string" ||
+        req.body.password.length < 8
+      ) {
+        const error = new Error("Password must be at least 8 characters");
+        error.statusCode = 400;
+        return next(error);
+      }
+      if (await foundUser.comparePass(req.body.password)) {
+        const error = new Error(
+          "New password must be different from your current password"
+        );
+        error.statusCode = 400;
+        return next(error);
+      }
+      foundUser.password = req.body.password;
+    }
 
-    res.json({
-        _id: updatedUser._id,
-        avatar: updatedUser.avatar,
-        name: updatedUser.name,
-        email: updatedUser.email,
-        verified: updatedUser.verified,
-        admin: updatedUser.admin,
-        token: await updatedUser.generateJWT(),
-    })
+    const updatedUser = await foundUser.save();
+    return res.status(200).json(await formatUserResponse(updatedUser, true));
   } catch (error) {
-    next(error)
+    return next(error);
   }
 };
 
 export const updateProfilePic = async (req, res, next) => {
-  try {
-    const upload = uploadPicture.single("profilePicture")
-    upload(req, res, async function (err){
-      if(err) {
-        const error =  new Error("Some error occured while uploading profile picture :(")
-        next(error)
+  const upload = uploadPicture.single("profilePicture");
+  upload(req, res, async (err) => {
+    if (err) {
+      return next(err);
+    }
+
+    try {
+      const updatedUser = await user.findById(req.user._id);
+      if (!updatedUser) {
+        const error = new Error("User not found!");
+        error.statusCode = 404;
+        return next(error);
+      }
+
+      const previousAvatar = updatedUser.avatar;
+
+      if (req.file) {
+        updatedUser.avatar = req.file.filename;
+        await updatedUser.save();
+        if (previousAvatar) {
+          fileRemover(previousAvatar);
+        }
       } else {
-        try {
-        //if everthing went well
-        if (req.file) {
-          let filename;
-          const updatedUser = await user.findById(req.user._id);
-          filename = updatedUser.avatar;
-          if ( filename ) {
-            fileRemover(filename)
-          }
-          updatedUser.avatar = req.file.filename
-          await updatedUser.save()
-          res.json({
-            _id: updatedUser._id,
-            avatar: updatedUser.avatar,
-            name: updatedUser.name,
-            email: updatedUser.email,
-            verified: updatedUser.verified,
-            admin: updatedUser.admin,
-            token: await updatedUser.generateJWT(),
-          })
-        } else {
-          let filename;
-          let updatedUser = await user.findById(req.user._id);
-          filename = updatedUser.avatar;
-          updatedUser.avatar = "";
-          await updatedUser.save()
-          fileRemover(filename)
-          res.json({
-            _id: updatedUser._id,
-            avatar: updatedUser.avatar,
-            name: updatedUser.name,
-            email: updatedUser.email,
-            verified: updatedUser.verified,
-            admin: updatedUser.admin,
-            token: await updatedUser.generateJWT(),
-          })
-        }} catch (error){
-          next(error)
+        updatedUser.avatar = "";
+        await updatedUser.save();
+        if (previousAvatar) {
+          fileRemover(previousAvatar);
         }
       }
-    })
-  } catch (error) {
-    next(error)
-  }
-}
+
+      return res.status(200).json(await formatUserResponse(updatedUser, true));
+    } catch (error) {
+      return next(error);
+    }
+  });
+};
