@@ -177,9 +177,16 @@ export const updateProfilePic = async (req, res, next) => {
       return next(err);
     }
 
+    const cleanupUploadedFile = () => {
+      if (req.file?.filename) {
+        fileRemover(req.file.filename);
+      }
+    };
+
     try {
       const updatedUser = await user.findById(req.user._id);
       if (!updatedUser) {
+        cleanupUploadedFile();
         const error = new Error("User not found!");
         error.statusCode = 404;
         return next(error);
@@ -189,20 +196,20 @@ export const updateProfilePic = async (req, res, next) => {
 
       if (req.file) {
         updatedUser.avatar = req.file.filename;
-        await updatedUser.save();
-        if (previousAvatar) {
-          fileRemover(previousAvatar);
-        }
       } else {
         updatedUser.avatar = "";
-        await updatedUser.save();
-        if (previousAvatar) {
-          fileRemover(previousAvatar);
-        }
+      }
+
+      await updatedUser.save();
+
+      // Only delete previous avatar after save succeeds
+      if (previousAvatar) {
+        fileRemover(previousAvatar);
       }
 
       return res.status(200).json(await formatUserResponse(updatedUser, true));
     } catch (error) {
+      cleanupUploadedFile();
       return next(error);
     }
   });

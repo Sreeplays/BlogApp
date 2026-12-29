@@ -1,3 +1,4 @@
+import mongoose from "mongoose";
 import { uploadPostPicture } from "../middleware/uploadPostPicMiddleware.js";
 import post from "../models/post.js";
 import comments from "../models/comments.js";
@@ -6,6 +7,8 @@ import { fileRemoverPost } from "../utils/fileRemoverPost.js";
 import { v4 as uuid4 } from "uuid";
 
 const MAX_LIMIT = 50;
+const SLUG_REGEX = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const RESERVED_SLUGS = new Set(["allposts", "admin", "tags"]);
 
 export const createPost = async (req, res, next) => {
   try {
@@ -43,12 +46,19 @@ export const updatePost = async (req, res, next) => {
         return next(err);
       }
 
+      const cleanupUploadedFile = () => {
+        if (req.file?.filename) {
+          fileRemoverPost(req.file.filename);
+        }
+      };
+
       try {
         let payload = {};
         if (req.body?.document) {
           try {
             payload = JSON.parse(req.body.document);
           } catch {
+            cleanupUploadedFile();
             const parseError = new Error("Invalid post document JSON");
             parseError.statusCode = 400;
             return next(parseError);
@@ -65,34 +75,72 @@ export const updatePost = async (req, res, next) => {
           foundPost.caption = caption.trim();
         }
         if (typeof slug === "string" && slug.trim()) {
-          foundPost.slug = slug.trim();
+          const normalizedSlug = slug.trim().toLowerCase();
+          if (RESERVED_SLUGS.has(normalizedSlug)) {
+            cleanupUploadedFile();
+            const slugError = new Error(
+              `Slug "${normalizedSlug}" is reserved and cannot be used`
+            );
+            slugError.statusCode = 400;
+            return next(slugError);
+          }
+          if (!SLUG_REGEX.test(normalizedSlug)) {
+            cleanupUploadedFile();
+            const slugError = new Error(
+              "Slug must contain only lowercase letters, numbers, and hyphens"
+            );
+            slugError.statusCode = 400;
+            return next(slugError);
+          }
+          foundPost.slug = normalizedSlug;
         }
         if (body && typeof body === "object") {
           foundPost.body = body;
         }
         if (Array.isArray(tags)) {
-          foundPost.tags = tags;
+          foundPost.tags = tags
+            .filter((tag) => typeof tag === "string" && tag.trim())
+            .map((tag) => tag.trim());
         }
         if (Array.isArray(categories)) {
+          const invalidId = categories.find(
+            (id) => !mongoose.Types.ObjectId.isValid(id)
+          );
+          if (invalidId !== undefined) {
+            cleanupUploadedFile();
+            const catError = new Error("Invalid category ID in categories list");
+            catError.statusCode = 400;
+            return next(catError);
+          }
           foundPost.categories = categories;
         }
 
+        const oldPhoto = foundPost.photo;
+        let shouldRemoveOldPhoto = false;
+
         if (req.file) {
-          const oldPhoto = foundPost.photo;
           foundPost.photo = req.file.filename;
-          if (oldPhoto) {
-            fileRemoverPost(oldPhoto);
-          }
+          shouldRemoveOldPhoto = Boolean(oldPhoto);
         } else if (req.body?.removePhoto === "true") {
-          if (foundPost.photo) {
-            fileRemoverPost(foundPost.photo);
-          }
           foundPost.photo = "";
+          shouldRemoveOldPhoto = Boolean(oldPhoto);
         }
 
         const updatedPost = await foundPost.save();
+
+        // Only remove the old photo after save succeeds
+        if (shouldRemoveOldPhoto) {
+          fileRemoverPost(oldPhoto);
+        }
+
+        await updatedPost.populate([
+          { path: "user", select: ["avatar", "name", "verified"] },
+          { path: "categories", select: ["name"] },
+        ]);
+
         return res.status(200).json(updatedPost);
       } catch (error) {
+        cleanupUploadedFile();
         return next(error);
       }
     });
@@ -175,6 +223,22 @@ export const getPost = async (req, res, next) => {
   }
 };
 
+export const getAllTags = async (req, res, next) => {
+  try {
+    const tags = await post.aggregate([
+      { $unwind: "$tags" },
+      { $match: { tags: { $type: "string", $ne: "" } } },
+      { $group: { _id: "$tags", count: { $sum: 1 } } },
+      { $sort: { count: -1, _id: 1 } },
+      { $project: { _id: 0, tag: "$_id", count: 1 } },
+    ]);
+
+    return res.status(200).json(tags);
+  } catch (error) {
+    return next(error);
+  }
+};
+
 export const getAllPosts = async (req, res, next) => {
   try {
     const rawLimit = Number.parseInt(req.query.limit, 10);
@@ -208,10 +272,15 @@ export const getAllPosts = async (req, res, next) => {
         name: req.query.category.trim(),
       });
       if (!categoryDoc) {
+        res.set("x-total-count", "0");
+        res.set("x-total-pages", "0");
         return res.status(200).json([]);
       }
       filter.categories = categoryDoc._id;
     }
+
+    const totalCount = await post.countDocuments(filter);
+    const totalPages = Math.ceil(totalCount / limit);
 
     const posts = await post
       .find(filter)
@@ -229,6 +298,8 @@ export const getAllPosts = async (req, res, next) => {
         },
       ]);
 
+    res.set("x-total-count", String(totalCount));
+    res.set("x-total-pages", String(totalPages));
     return res.status(200).json(posts);
   } catch (error) {
     return next(error);

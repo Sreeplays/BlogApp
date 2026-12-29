@@ -1,5 +1,7 @@
+import mongoose from "mongoose";
 import comments from "../models/comments.js";
 import post from "../models/post.js";
+import user from "../models/user.js";
 
 const requireApproval = () => process.env.COMMENT_REQUIRE_APPROVAL === "true";
 
@@ -58,12 +60,60 @@ export const createComment = async (req, res, next) => {
       return next(error);
     }
 
+    let validatedParent = null;
+    if (parent !== null && parent !== "") {
+      if (!mongoose.Types.ObjectId.isValid(parent)) {
+        const error = new Error("Invalid parent comment ID");
+        error.statusCode = 400;
+        return next(error);
+      }
+
+      const parentComment = await comments.findById(parent);
+      if (!parentComment) {
+        const error = new Error("Parent comment not found");
+        error.statusCode = 404;
+        return next(error);
+      }
+
+      if (parentComment.postId.toString() !== foundPost._id.toString()) {
+        const error = new Error("Parent comment does not belong to this post");
+        error.statusCode = 400;
+        return next(error);
+      }
+
+      if (parentComment.parent !== null) {
+        const error = new Error("Replies can only be nested one level deep");
+        error.statusCode = 400;
+        return next(error);
+      }
+
+      validatedParent = parentComment._id;
+    }
+
+    let validatedReplyOnUser = null;
+    if (replyOnUser !== null && replyOnUser !== "") {
+      if (!mongoose.Types.ObjectId.isValid(replyOnUser)) {
+        const error = new Error("Invalid replyOnUser ID");
+        error.statusCode = 400;
+        return next(error);
+      }
+
+      const targetUser = await user.findById(replyOnUser).select("_id");
+      if (!targetUser) {
+        const error = new Error("Target user for reply not found");
+        error.statusCode = 404;
+        return next(error);
+      }
+
+      validatedReplyOnUser = targetUser._id;
+    }
+
     const newComment = new comments({
       user: req.user._id,
       desc,
       postId: foundPost._id,
-      parent,
-      replyOnUser,
+      parent: validatedParent,
+      replyOnUser: validatedReplyOnUser,
       // Auto-approve comments unless COMMENT_REQUIRE_APPROVAL=true is set
       check: !requireApproval(),
     });
@@ -101,6 +151,34 @@ export const updateComment = async (req, res, next) => {
     }
 
     foundComment.desc = desc;
+    const updatedComment = await foundComment.save();
+    await updatedComment.populate({ path: "user", select: ["avatar", "name"] });
+
+    return res.status(200).json(updatedComment);
+  } catch (error) {
+    return next(error);
+  }
+};
+
+export const approveComment = async (req, res, next) => {
+  try {
+    const { commentId } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(commentId)) {
+      const error = new Error("Invalid comment ID");
+      error.statusCode = 400;
+      return next(error);
+    }
+
+    const foundComment = await comments.findById(commentId);
+    if (!foundComment) {
+      const error = new Error("Comment not found");
+      error.statusCode = 404;
+      return next(error);
+    }
+
+    const nextCheck =
+      typeof req.body?.check === "boolean" ? req.body.check : true;
+    foundComment.check = nextCheck;
     const updatedComment = await foundComment.save();
     await updatedComment.populate({ path: "user", select: ["avatar", "name"] });
 
